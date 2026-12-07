@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1f2937">
+<meta http-equiv="Cache-Control" content="no-cache">
 <title>作業分析（連続観測）</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -14,7 +15,7 @@
 <style>
 :root{
   --bg:#f5f6f8; --fg:#1f2937; --sub:#6b7280; --line:#d9dde3; --card:#fff;
-  --net:#2563eb; --aux:#16a34a; --waste:#dc2626;
+  --net:#2563eb; --aux:#16a34a; --waste:#d97706;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--fg);
@@ -110,7 +111,7 @@ footer{text-align:center;color:var(--sub);font-size:11px;padding:16px}
   <div class="legend">
     <span style="--c:var(--net)">正味作業</span>
     <span style="--c:var(--aux)">付随作業</span>
-    <span style="--c:var(--waste)">ムダ</span>
+    <span style="--c:var(--waste)">付帯作業</span>
   </div>
   <p class="note">開始後、作業者が今している作業をタップします。次の作業をタップした時点で前の作業が終わります（連続観測）。製品が1個できたら「1個完成」を押してください。サイクルごとの比較ができます。</p>
 </section>
@@ -154,7 +155,7 @@ footer{text-align:center;color:var(--sub);font-size:11px;padding:16px}
     <h2>作業項目と区分</h2>
     <div id="actset"></div>
     <button class="btn" id="btnAddAct">＋ 項目を追加</button>
-    <p class="note">区分は分析の視点です。たとえば「ウエス拭き」「エア吹き」を付随作業とみるかムダとみるかで、改善の着眼点が変わります。項目の変更は次の測定から反映するのが安全です。</p>
+    <p class="note">区分は分析の視点です。たとえば「表面研削・油拭き」を付随作業とみるか正味作業とみるかで、改善の着眼点が変わります。項目の変更は次の測定から反映するのが安全です。</p>
   </div>
   <div class="card">
     <h2>データ</h2>
@@ -166,30 +167,33 @@ footer{text-align:center;color:var(--sub);font-size:11px;padding:16px}
   </div>
 </section>
 </main>
-<footer>作業分析 ver.2.0</footer>
+<footer>作業分析 ver.2.4</footer>
 <div class="toast" id="toast"></div>
 <div class="modal hidden" id="modal"><div class="box"><div id="modalMsg"></div>
 <div class="btns"><button class="btn" id="modalNo">キャンセル</button><button class="btn primary" id="modalYes">OK</button></div></div></div>
 
 <script>
 "use strict";
-const CATS = {net:{label:"正味作業",hue:217}, aux:{label:"付随作業",hue:142}, waste:{label:"ムダ",hue:0}};
+const CATS = {net:{label:"正味作業",hue:217}, aux:{label:"付随作業",hue:142}, waste:{label:"付帯作業",hue:32}};
 const CAT_ORDER = ["net","aux","waste"];
 const DEFAULT_ACTS = [
   {name:"ワーク移動",cat:"aux"},
-  {name:"治具工具移動",cat:"aux"},
+  {name:"検査具・搬送具（近距離）移動",cat:"aux"},
   {name:"空移動",cat:"waste"},
   {name:"油塗り",cat:"aux"},
-  {name:"ウエス拭き",cat:"aux"},
+  {name:"表面研削・油拭き",cat:"aux"},
   {name:"エア吹き",cat:"aux"},
-  {name:"組み立て（ボルト締め）",cat:"net"},
+  {name:"バリ取り・組み立て",cat:"net"},
   {name:"寸法計測",cat:"aux"},
   {name:"記入",cat:"aux"},
-  {name:"手待ち",cat:"waste"}
+  {name:"相談・手待ち",cat:"waste"}
 ];
 const KEY = "work_analysis_1_v2";
 
 let S = load() || fresh();
+// 旧版の項目名を新しい名称に置き換え（保存済みデータを引き継ぐ）
+(function(){ const R={"ウエス拭き":"表面研削・油拭き","組み立て（ボルト締め）":"バリ取り・組み立て","手待ち":"相談・手待ち","治具工具移動":"検査具・搬送具（近距離）移動"};
+  let ch=false; (S.acts||[]).forEach(a=>{ if(R[a.name]){ a.name=R[a.name]; ch=true; } }); if(ch) save(); })();
 function fresh(){
   return {worker:"作業者", acts:DEFAULT_ACTS.map(a=>({...a})),
           running:false, startEpoch:null, endT:null, events:[], cycles:[], history:[]};
@@ -334,7 +338,7 @@ function renderResult(){
   k+=`<div class="kpi"><div class="l">完成数</div><div class="v">${n} 個</div></div>`;
   if(n) k+=`<div class="kpi"><div class="l">平均サイクル（最小〜最大）</div><div class="v">${f1(avg)}秒</div><div class="l">${f1(mn)}〜${f1(mx)}秒</div></div>`;
   k+=`<div class="kpi"><div class="l">正味作業率</div><div class="v" style="color:var(--net)">${pct(R.byCat.net,R.obs)}%</div></div>`;
-  k+=`<div class="kpi"><div class="l">ムダの比率</div><div class="v" style="color:var(--waste)">${pct(R.byCat.waste,R.obs)}%</div></div>`;
+  k+=`<div class="kpi"><div class="l">付帯作業の比率</div><div class="v" style="color:var(--waste)">${pct(R.byCat.waste,R.obs)}%</div></div>`;
   document.getElementById("kpis").innerHTML=k;
 
   // 区分帯グラフ
@@ -527,7 +531,14 @@ document.getElementById("btnInstall").addEventListener("click",async()=>{
   deferredPrompt=null; document.getElementById("btnInstall").classList.add("hidden");
 });
 if("serviceWorker" in navigator && (location.protocol==="https:"||location.hostname==="localhost")){
-  window.addEventListener("load",()=>{ navigator.serviceWorker.register("sw.js").catch(()=>{}); });
+  window.addEventListener("load",()=>{
+    navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{ try{ r.update(); }catch(e){} }).catch(()=>{});
+  });
+  // 新しい版が有効になったら、測定中でなければ自動で読み込み直す
+  let reloaded=false;
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{
+    if(reloaded || S.running) return; reloaded=true; location.reload();
+  });
 }
 
 renderMeasure();
