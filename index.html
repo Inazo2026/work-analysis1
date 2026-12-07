@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f2937">
+<title>2人作業分析（連合作業分析）</title>
+<style>
+:root{
+  --bg:#f5f6f8; --fg:#1f2937; --sub:#6b7280; --line:#d9dde3; --card:#fff;
+  --net:#2563eb; --aux:#16a34a; --waste:#dc2626;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif;font-size:15px}
+header{position:sticky;top:0;z-index:10;background:#1f2937;color:#fff;padding:8px 10px calc(8px) 10px}
+header .row{display:flex;align-items:center;gap:8px}
+header h1{font-size:15px;margin:0;flex:1;font-weight:600}
+#clock{font-variant-numeric:tabular-nums;font-size:22px;font-weight:700;letter-spacing:.5px}
+nav{display:flex;gap:4px;margin-top:6px}
+nav button{flex:1;border:0;border-radius:6px;padding:7px 0;background:#374151;color:#d1d5db;font-size:14px}
+nav button.on{background:#fff;color:#1f2937;font-weight:600}
+main{padding:10px;max-width:1100px;margin:0 auto}
+.hidden{display:none!important}
+.ctrl{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:9px 12px;font-size:14px;color:var(--fg)}
+.btn.primary{background:#1f2937;color:#fff;border-color:#1f2937}
+.btn.danger{color:var(--waste);border-color:#f3c4c4}
+.btn:disabled{opacity:.4}
+.grow{flex:1}
+.workers{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.wcol{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px}
+.wname{font-weight:700;font-size:15px;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cur{border-radius:8px;padding:6px 8px;margin-bottom:8px;background:#f3f4f6;min-height:52px}
+.cur .a{font-weight:700;font-size:15px}
+.cur .t{font-variant-numeric:tabular-nums;font-size:20px;font-weight:700}
+.acts{display:grid;grid-template-columns:1fr;gap:5px}
+.act{border:2px solid transparent;border-radius:8px;padding:11px 6px;font-size:14px;color:#fff;font-weight:600;text-align:left;
+  display:flex;justify-content:space-between;align-items:center;min-height:44px}
+.act small{font-weight:400;opacity:.9;font-size:11px}
+.act.sel{border-color:#111;box-shadow:inset 0 0 0 3px #fff}
+.act:disabled{opacity:.45}
+@media (min-width:700px){ .acts{grid-template-columns:1fr 1fr} }
+.cyclebar{display:flex;gap:6px;align-items:center;margin-top:8px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px}
+.cyclebar .info{flex:1;font-size:13px;color:var(--sub)}
+.legend{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--sub);margin:6px 2px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;background:var(--c);vertical-align:-1px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px}
+.card h2{font-size:15px;margin:0 0 8px}
+.note{font-size:12px;color:var(--sub);line-height:1.6}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid #eceef1;padding:5px 4px;text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead th{color:var(--sub);font-weight:600;font-size:12px}
+tr.cat td{font-weight:700;background:#fafafa}
+.tblwrap{overflow-x:auto}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.kpi{background:#f9fafb;border-radius:8px;padding:8px}
+.kpi .l{font-size:12px;color:var(--sub)}
+.kpi .v{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+#timeline{overflow-x:auto}
+.setrow{display:grid;grid-template-columns:1fr 110px 36px;gap:6px;margin-bottom:6px}
+.setrow input,.setrow select,.wset input{width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;font-size:14px;background:#fff}
+.wset{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#111;color:#fff;padding:8px 14px;border-radius:20px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50}
+.toast.on{opacity:.9}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:60;padding:20px}
+.modal .box{background:#fff;border-radius:12px;padding:18px;max-width:340px;width:100%;line-height:1.6}
+.modal .box small{color:var(--sub)}
+.modal .btns{display:flex;gap:8px;margin-top:14px}
+.modal .btns .btn{flex:1;padding:12px}
+footer{text-align:center;color:var(--sub);font-size:11px;padding:16px}
+</style>
+</head>
+<body>
+<header>
+  <div class="row">
+    <h1>2人作業分析</h1>
+    <div id="clock">00:00.0</div>
+  </div>
+  <nav>
+    <button data-tab="measure" class="on">測定</button>
+    <button data-tab="result">結果</button>
+    <button data-tab="setting">設定</button>
+  </nav>
+</header>
+
+<main>
+<!-- 測定 -->
+<section id="tab-measure">
+  <div class="ctrl">
+    <button class="btn primary grow" id="btnStart">測定開始</button>
+    <button class="btn" id="btnUndo">取消</button>
+  </div>
+  <div class="workers" id="workers"></div>
+  <div class="cyclebar">
+    <div class="info" id="cycleInfo">完成数 0</div>
+    <button class="btn" id="btnCycle">1個完成</button>
+  </div>
+  <div class="legend">
+    <span style="--c:var(--net)">正味作業</span>
+    <span style="--c:var(--aux)">付随作業</span>
+    <span style="--c:var(--waste)">ムダ</span>
+  </div>
+  <p class="note">開始後、作業者ごとに今している作業をタップします。次の作業をタップした時点で前の作業が終わります（連続観測）。「1個完成」はサイクルの区切りです。</p>
+</section>
+
+<!-- 結果 -->
+<section id="tab-result" class="hidden">
+  <div class="card">
+    <h2>概要</h2>
+    <div class="kpis" id="kpis"></div>
+  </div>
+  <div class="card">
+    <h2>作業区分の構成比</h2>
+    <div id="catbars"></div>
+  </div>
+  <div class="card">
+    <h2>連合作業分析図（タイムライン）</h2>
+    <div id="timeline"></div>
+    <p class="note">縦の点線は「1個完成」の時点。網掛けは両者が同時にムダ（空移動・手待ち等）の時間帯です。</p>
+  </div>
+  <div class="card">
+    <h2>作業別集計</h2>
+    <div class="tblwrap" id="table"></div>
+  </div>
+  <div class="ctrl">
+    <button class="btn grow" id="btnCsvSeg">CSV（観測記録）</button>
+    <button class="btn grow" id="btnCsvSum">CSV（集計）</button>
+  </div>
+</section>
+
+<!-- 設定 -->
+<section id="tab-setting" class="hidden">
+  <div class="card">
+    <h2>作業者名</h2>
+    <div class="wset">
+      <input id="wname0"><input id="wname1">
+    </div>
+  </div>
+  <div class="card">
+    <h2>作業項目と区分</h2>
+    <div id="actset"></div>
+    <button class="btn" id="btnAddAct">＋ 項目を追加</button>
+    <p class="note">区分は分析の視点です。たとえば「ウエス拭き」「エア吹き」を付随作業とみるかムダとみるかで、改善の着眼点が変わります。項目の変更は次の測定から反映するのが安全です。</p>
+  </div>
+  <div class="card">
+    <h2>データ</h2>
+    <div class="ctrl">
+      <button class="btn danger grow" id="btnReset">測定データを消去</button>
+      <button class="btn grow" id="btnDefault">項目を初期値に戻す</button>
+    </div>
+  </div>
+</section>
+</main>
+<footer>2人作業分析 ver.1.1</footer>
+<div class="toast" id="toast"></div>
+<div class="modal hidden" id="modal"><div class="box"><div id="modalMsg"></div>
+<div class="btns"><button class="btn" id="modalNo">キャンセル</button><button class="btn primary" id="modalYes">OK</button></div></div></div>
+
+<script>
+"use strict";
+const CATS = {net:{label:"正味作業",hue:217}, aux:{label:"付随作業",hue:142}, waste:{label:"ムダ",hue:0}};
+const CAT_ORDER = ["net","aux","waste"];
+const DEFAULT_ACTS = [
+  {name:"ワーク移動",cat:"aux"},
+  {name:"治具工具移動",cat:"aux"},
+  {name:"空移動",cat:"waste"},
+  {name:"油塗り",cat:"aux"},
+  {name:"ウエス拭き",cat:"aux"},
+  {name:"エア吹き",cat:"aux"},
+  {name:"組み立て（ボルト締め）",cat:"net"},
+  {name:"寸法計測",cat:"aux"},
+  {name:"記入",cat:"aux"},
+  {name:"手待ち",cat:"waste"}
+];
+const KEY = "work_analysis_2_v1";
+
+let S = load() || fresh();
+function fresh(){
+  return {workers:["作業者A","作業者B"], acts:DEFAULT_ACTS.map(a=>({...a})),
+          running:false, startEpoch:null, endT:null, events:[], cycles:[], history:[]};
+}
+function load(){ try{ const s=localStorage.getItem(KEY); return s?JSON.parse(s):null; }catch(e){ return null; } }
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
+
+/* ---------- 時間 ---------- */
+const now = ()=> S.startEpoch==null ? 0 : (S.running ? (Date.now()-S.startEpoch)/1000 : (S.endT||0));
+function fmt(sec){ sec=Math.max(0,sec); const m=Math.floor(sec/60), s=sec-m*60;
+  return String(m).padStart(2,"0")+":"+s.toFixed(1).padStart(4,"0"); }
+const f1 = x=> (Math.round(x*10)/10).toFixed(1);
+const pct = (x,t)=> t>0 ? (x/t*100).toFixed(1) : "0.0";
+
+/* ---------- 色 ---------- */
+function actColor(i){
+  const a=S.acts[i]; if(!a) return "#9ca3af";
+  const same=S.acts.map((x,j)=>[x,j]).filter(([x])=>x.cat===a.cat).map(([,j])=>j);
+  const k=same.indexOf(i), n=same.length;
+  const L = n<=1 ? 45 : 32 + (k/(n-1))*30;
+  const sat = a.cat==="waste" ? 70 : 65;
+  return `hsl(${CATS[a.cat].hue} ${sat}% ${L}%)`;
+}
+const catColor = c=> `hsl(${CATS[c].hue} 70% 45%)`;
+
+/* ---------- 区間計算 ---------- */
+function segments(){
+  const end=now(), segs=[];
+  for(let w=0;w<2;w++){
+    const ev=S.events.filter(e=>e.w===w).sort((a,b)=>a.t-b.t);
+    ev.forEach((e,i)=>{
+      const t1 = i<ev.length-1 ? ev[i+1].t : end;
+      if(t1>e.t) segs.push({w, a:e.a, t0:e.t, t1});
+    });
+  }
+  return segs;
+}
+function currentAct(w){
+  const ev=S.events.filter(e=>e.w===w); if(!ev.length) return null;
+  return ev.reduce((p,c)=>c.t>=p.t?c:p);
+}
+
+/* ---------- 測定画面 ---------- */
+function renderMeasure(){
+  const box=document.getElementById("workers"); box.innerHTML="";
+  for(let w=0;w<2;w++){
+    const col=document.createElement("div"); col.className="wcol";
+    col.innerHTML=`<div class="wname">${esc(S.workers[w])}</div><div class="cur" id="cur${w}"></div><div class="acts"></div>`;
+    const acts=col.querySelector(".acts");
+    S.acts.forEach((a,i)=>{
+      const b=document.createElement("button"); b.className="act"; b.dataset.w=w; b.dataset.a=i;
+      b.style.background=actColor(i);
+      b.innerHTML=`<span>${esc(a.name)}</span><small>${CATS[a.cat].label}</small>`;
+      b.disabled=!S.running;
+      b.addEventListener("click",()=>tapAct(w,i));
+      acts.appendChild(b);
+    });
+    box.appendChild(col);
+  }
+  updateLive();
+}
+function updateLive(){
+  document.getElementById("clock").textContent=fmt(now());
+  for(let w=0;w<2;w++){
+    const c=currentAct(w), el=document.getElementById("cur"+w); if(!el) continue;
+    if(c && S.acts[c.a]){
+      el.style.background=actColor(c.a); el.style.color="#fff";
+      el.innerHTML=`<div class="a">${esc(S.acts[c.a].name)}</div><div class="t">${fmt(now()-c.t)}</div>`;
+    }else{
+      el.style.background="#f3f4f6"; el.style.color="var(--sub)";
+      el.innerHTML=`<div class="a">${S.running?"作業をタップ":"未開始"}</div><div class="t">--:--.-</div>`;
+    }
+    document.querySelectorAll(`.act[data-w="${w}"]`).forEach(b=>{
+      b.classList.toggle("sel", !!c && +b.dataset.a===c.a && S.running);
+      b.disabled=!S.running;
+    });
+  }
+  const btn=document.getElementById("btnStart");
+  if(S.running){ btn.textContent="測定終了"; btn.classList.remove("primary"); btn.classList.add("danger"); }
+  else { btn.textContent = S.endT!=null ? "新しく測定開始" : "測定開始"; btn.classList.add("primary"); btn.classList.remove("danger"); }
+  document.getElementById("btnCycle").disabled=!S.running;
+  document.getElementById("btnUndo").disabled=!S.running || !S.history.length;
+  const n=S.cycles.length;
+  let info=`完成数 ${n}`;
+  if(n>=2){ const ct=(S.cycles[n-1]-S.cycles[0])/(n-1); info+=` ／ 平均サイクル ${f1(ct)} 秒`; }
+  else if(n===1){ info+=` ／ 直前 ${fmt(now()-S.cycles[0])}`; }
+  document.getElementById("cycleInfo").textContent=info;
+}
+function tapAct(w,a){
+  if(!S.running) return;
+  const c=currentAct(w); if(c && c.a===a) return;
+  S.events.push({w,a,t:now()}); S.history.push("ev");
+  if(navigator.vibrate) try{navigator.vibrate(15);}catch(e){}
+  save(); updateLive();
+}
+document.getElementById("btnCycle").addEventListener("click",()=>{
+  if(!S.running) return; S.cycles.push(now()); S.history.push("cy");
+  if(navigator.vibrate) try{navigator.vibrate([20,40,20]);}catch(e){}
+  save(); updateLive(); toast(`完成 ${S.cycles.length} 個目`);
+});
+document.getElementById("btnUndo").addEventListener("click",()=>{
+  const h=S.history.pop(); if(!h) return;
+  if(h==="ev") S.events.pop(); else S.cycles.pop();
+  save(); updateLive(); toast("直前の操作を取り消しました");
+});
+document.getElementById("btnStart").addEventListener("click",async ()=>{
+  if(S.running){
+    if(!(await ask("測定を終了しますか？","終了する"))) return;
+    S.endT=(Date.now()-S.startEpoch)/1000; S.running=false; releaseWake();
+    save(); updateLive(); showTab("result");
+  }else{
+    if(S.events.length && !(await ask("前回の測定データを消去して新しく始めますか？<br><small>必要なら先に結果タブからCSVを保存してください</small>","消去して開始"))) return;
+    S.events=[]; S.cycles=[]; S.history=[]; S.endT=null;
+    S.startEpoch=Date.now(); S.running=true; requestWake();
+    save(); renderMeasure();
+  }
+});
+
+/* ---------- 画面スリープ防止 ---------- */
+let wake=null;
+async function requestWake(){ try{ if("wakeLock" in navigator) wake=await navigator.wakeLock.request("screen"); }catch(e){} }
+function releaseWake(){ try{ wake&&wake.release(); }catch(e){} wake=null; }
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible"&&S.running) requestWake(); });
+
+/* ---------- 集計 ---------- */
+function summarize(){
+  const segs=segments(), T=now();
+  const byAct=[0,1].map(()=>S.acts.map(()=>0));
+  const obs=[0,0];
+  segs.forEach(s=>{ const d=s.t1-s.t0; if(byAct[s.w][s.a]!==undefined) byAct[s.w][s.a]+=d; obs[s.w]+=d; });
+  const byCat=[0,1].map(w=>{ const o={net:0,aux:0,waste:0}; S.acts.forEach((a,i)=>o[a.cat]+=byAct[w][i]); return o; });
+  // 両者同時ムダ
+  const wasteSegs=w=>segs.filter(s=>s.w===w && S.acts[s.a] && S.acts[s.a].cat==="waste");
+  const overlaps=[]; let both=0;
+  wasteSegs(0).forEach(a=>wasteSegs(1).forEach(b=>{
+    const t0=Math.max(a.t0,b.t0), t1=Math.min(a.t1,b.t1);
+    if(t1>t0){ overlaps.push([t0,t1]); both+=t1-t0; }
+  }));
+  return {segs,T,byAct,obs,byCat,both,overlaps};
+}
+
+function renderResult(){
+  const R=summarize();
+  if(!R.segs.length){
+    document.getElementById("kpis").innerHTML=`<p class="note">まだ測定データがありません。</p>`;
+    ["catbars","timeline","table"].forEach(id=>document.getElementById(id).innerHTML="");
+    return;
+  }
+  // KPI
+  const n=S.cycles.length;
+  const ct = n>=2 ? (S.cycles[n-1]-S.cycles[0])/(n-1) : null;
+  let k=`<div class="kpi"><div class="l">観測時間</div><div class="v">${fmt(R.T)}</div></div>`;
+  k+=`<div class="kpi"><div class="l">完成数／平均サイクル</div><div class="v">${n} 個${ct!=null?` ／ ${f1(ct)}秒`:""}</div></div>`;
+  for(let w=0;w<2;w++){
+    k+=`<div class="kpi"><div class="l">${esc(S.workers[w])} 正味作業率</div><div class="v" style="color:var(--net)">${pct(R.byCat[w].net,R.obs[w])}%</div></div>`;
+  }
+  k+=`<div class="kpi"><div class="l">両者同時ムダ</div><div class="v" style="color:var(--waste)">${f1(R.both)}秒</div></div>`;
+  document.getElementById("kpis").innerHTML=k;
+
+  // 区分帯グラフ
+  let cb="";
+  for(let w=0;w<2;w++){
+    cb+=`<div style="margin-bottom:10px"><div style="font-size:13px;margin-bottom:3px">${esc(S.workers[w])}</div>
+      <div style="display:flex;height:26px;border-radius:5px;overflow:hidden;background:#eee">`;
+    CAT_ORDER.forEach(c=>{ const p=R.obs[w]?R.byCat[w][c]/R.obs[w]*100:0;
+      if(p>0) cb+=`<div style="width:${p}%;background:${catColor(c)};color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap">${p>=9?p.toFixed(0)+"%":""}</div>`; });
+    cb+=`</div><div style="font-size:12px;color:var(--sub);margin-top:3px">`+
+      CAT_ORDER.map(c=>`<span class="sw" style="background:${catColor(c)}"></span>${CATS[c].label} ${pct(R.byCat[w][c],R.obs[w])}%`).join("　")+`</div></div>`;
+  }
+  document.getElementById("catbars").innerHTML=cb;
+
+  renderTimeline(R);
+
+  // 表
+  let t=`<table><thead><tr><th>作業</th>`;
+  for(let w=0;w<2;w++) t+=`<th>${esc(S.workers[w])}<br>秒</th><th>%</th>`;
+  t+=`</tr></thead><tbody>`;
+  CAT_ORDER.forEach(c=>{
+    t+=`<tr class="cat"><td><span class="sw" style="background:${catColor(c)}"></span>${CATS[c].label}</td>`;
+    for(let w=0;w<2;w++) t+=`<td>${f1(R.byCat[w][c])}</td><td>${pct(R.byCat[w][c],R.obs[w])}</td>`;
+    t+=`</tr>`;
+    S.acts.forEach((a,i)=>{ if(a.cat!==c) return;
+      t+=`<tr><td>　<span class="sw" style="background:${actColor(i)}"></span>${esc(a.name)}</td>`;
+      for(let w=0;w<2;w++) t+=`<td>${f1(R.byAct[w][i])}</td><td>${pct(R.byAct[w][i],R.obs[w])}</td>`;
+      t+=`</tr>`;
+    });
+  });
+  t+=`<tr class="cat"><td>合計（観測済み）</td>`;
+  for(let w=0;w<2;w++) t+=`<td>${f1(R.obs[w])}</td><td>100.0</td>`;
+  t+=`</tr>`;
+  if(n>=2){
+    t+=`<tr><td>1個あたり 正味作業（秒）</td>`;
+    for(let w=0;w<2;w++){
+      const net=R.segs.filter(s=>s.w===w&&S.acts[s.a]&&S.acts[s.a].cat==="net")
+        .reduce((x,s)=>x+Math.max(0,Math.min(s.t1,S.cycles[n-1])-Math.max(s.t0,S.cycles[0])),0);
+      t+=`<td>${f1(net/(n-1))}</td><td></td>`;
+    }
+    t+=`</tr>`;
+  }
+  t+=`</tbody></table>`;
+  document.getElementById("table").innerHTML=t;
+}
+
+function renderTimeline(R){
+  const T=Math.max(R.T,1);
+  const pxPerSec = Math.max(4, Math.min(40, 900/T));
+  const L=86, W=Math.ceil(T*pxPerSec)+L+20, rowH=44, top=24, H=top+rowH*2+30;
+  let svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" font-family="sans-serif">`;
+  // 同時ムダ網掛け
+  R.overlaps.forEach(([a,b])=>{ svg+=`<rect x="${L+a*pxPerSec}" y="${top-4}" width="${(b-a)*pxPerSec}" height="${rowH*2+4}" fill="#fecaca" opacity=".55"/>`; });
+  // 目盛
+  const step=[1,2,5,10,15,30,60,120,300,600].find(s=>s*pxPerSec>=60)||600;
+  for(let s=0;s<=T;s+=step){
+    const x=L+s*pxPerSec;
+    svg+=`<line x1="${x}" y1="${top-4}" x2="${x}" y2="${top+rowH*2}" stroke="#e5e7eb"/>`;
+    svg+=`<text x="${x}" y="${top+rowH*2+16}" font-size="10" fill="#6b7280" text-anchor="middle">${s>=60?fmt(s).replace(/\.\d$/,""):s+"s"}</text>`;
+  }
+  for(let w=0;w<2;w++){
+    const y=top+w*rowH;
+    svg+=`<text x="4" y="${y+rowH/2+4}" font-size="12" fill="#1f2937">${esc(trunc(S.workers[w],7))}</text>`;
+    R.segs.filter(s=>s.w===w).forEach(s=>{
+      const x=L+s.t0*pxPerSec, wd=Math.max(1,(s.t1-s.t0)*pxPerSec), a=S.acts[s.a];
+      svg+=`<rect x="${x}" y="${y+4}" width="${wd}" height="${rowH-10}" fill="${actColor(s.a)}" stroke="#fff" stroke-width="1"><title>${esc(a?a.name:"?")} ${f1(s.t1-s.t0)}秒</title></rect>`;
+      if(a && wd>34) svg+=`<text x="${x+3}" y="${y+rowH/2+3}" font-size="10" fill="#fff">${esc(trunc(a.name,Math.floor(wd/10)))}</text>`;
+    });
+  }
+  S.cycles.forEach((c,i)=>{ const x=L+c*pxPerSec;
+    svg+=`<line x1="${x}" y1="${top-8}" x2="${x}" y2="${top+rowH*2}" stroke="#111" stroke-dasharray="3,3"/>`;
+    svg+=`<text x="${x+2}" y="${top-10}" font-size="10" fill="#111">${i+1}</text>`; });
+  svg+=`</svg>`;
+  document.getElementById("timeline").innerHTML=svg;
+}
+
+/* ---------- CSV ---------- */
+function download(name,text){
+  const blob=new Blob(["﻿"+text],{type:"text/csv"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name;
+  document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);
+}
+const q = v=> `"${String(v).replace(/"/g,'""')}"`;
+function stamp(){ const d=S.startEpoch?new Date(S.startEpoch):new Date(); const p=n=>String(n).padStart(2,"0");
+  return `${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`; }
+document.getElementById("btnCsvSeg").addEventListener("click",()=>{
+  const R=summarize(); if(!R.segs.length) return toast("データがありません");
+  let c="作業者,作業,区分,開始(秒),終了(秒),時間(秒)\n";
+  R.segs.sort((a,b)=>a.t0-b.t0||a.w-b.w).forEach(s=>{ const a=S.acts[s.a]||{name:"?",cat:"aux"};
+    c+=[q(S.workers[s.w]),q(a.name),q(CATS[a.cat].label),s.t0.toFixed(1),s.t1.toFixed(1),(s.t1-s.t0).toFixed(1)].join(",")+"\n"; });
+  c+="\n完成番号,時刻(秒)\n"+S.cycles.map((t,i)=>`${i+1},${t.toFixed(1)}`).join("\n")+"\n";
+  download(`作業分析_記録_${stamp()}.csv`,c);
+});
+document.getElementById("btnCsvSum").addEventListener("click",()=>{
+  const R=summarize(); if(!R.segs.length) return toast("データがありません");
+  let c=`作業,区分,${q(S.workers[0]+" 秒")},${q(S.workers[0]+" %")},${q(S.workers[1]+" 秒")},${q(S.workers[1]+" %")}\n`;
+  S.acts.forEach((a,i)=>{ c+=[q(a.name),q(CATS[a.cat].label),...[0,1].flatMap(w=>[R.byAct[w][i].toFixed(1),pct(R.byAct[w][i],R.obs[w])])].join(",")+"\n"; });
+  CAT_ORDER.forEach(k=>{ c+=[q("【"+CATS[k].label+"】"),"",...[0,1].flatMap(w=>[R.byCat[w][k].toFixed(1),pct(R.byCat[w][k],R.obs[w])])].join(",")+"\n"; });
+  c+=[q("合計"),"",...[0,1].flatMap(w=>[R.obs[w].toFixed(1),"100.0"])].join(",")+"\n";
+  c+=`\n観測時間(秒),${R.T.toFixed(1)}\n完成数,${S.cycles.length}\n両者同時ムダ(秒),${R.both.toFixed(1)}\n`;
+  download(`作業分析_集計_${stamp()}.csv`,c);
+});
+
+/* ---------- 設定 ---------- */
+function renderSetting(){
+  [0,1].forEach(w=>{ const el=document.getElementById("wname"+w); el.value=S.workers[w];
+    el.onchange=()=>{ S.workers[w]=el.value.trim()||("作業者"+"AB"[w]); save(); }; });
+  const box=document.getElementById("actset"); box.innerHTML="";
+  S.acts.forEach((a,i)=>{
+    const r=document.createElement("div"); r.className="setrow";
+    r.innerHTML=`<input value="${esc(a.name)}"><select>${CAT_ORDER.map(c=>`<option value="${c}"${c===a.cat?" selected":""}>${CATS[c].label}</option>`).join("")}</select><button class="btn" title="削除">×</button>`;
+    const [inp,sel,del]=r.children;
+    inp.onchange=()=>{ a.name=inp.value.trim()||a.name; save(); };
+    sel.onchange=()=>{ a.cat=sel.value; save(); };
+    del.onclick=()=>{
+      if(S.events.some(e=>e.a===i)) return toast("測定データで使用中のため削除できません");
+      if(S.acts.length<=2) return;
+      S.events.forEach(e=>{ if(e.a>i) e.a--; });
+      S.acts.splice(i,1); save(); renderSetting(); };
+    box.appendChild(r);
+  });
+}
+document.getElementById("btnAddAct").onclick=()=>{ S.acts.push({name:"新しい作業",cat:"aux"}); save(); renderSetting(); };
+document.getElementById("btnReset").onclick=async ()=>{
+  if(!(await ask("測定データを消去します。よろしいですか？","消去する"))) return;
+  S.running=false; S.startEpoch=null; S.endT=null; S.events=[]; S.cycles=[]; S.history=[]; releaseWake(); save(); toast("消去しました");
+};
+document.getElementById("btnDefault").onclick=()=>{
+  if(S.events.length) return toast("先に測定データを消去してください");
+  S.acts=DEFAULT_ACTS.map(a=>({...a})); save(); renderSetting(); toast("初期値に戻しました");
+};
+
+/* ---------- タブ ---------- */
+function showTab(name){
+  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===name));
+  ["measure","result","setting"].forEach(t=>document.getElementById("tab-"+t).classList.toggle("hidden",t!==name));
+  if(name==="measure") renderMeasure();
+  if(name==="result") renderResult();
+  if(name==="setting") renderSetting();
+}
+document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
+
+/* ---------- 確認画面（ブラウザ標準のconfirmは環境により表示されないため自前） ---------- */
+function ask(msg,yesLabel){
+  return new Promise(res=>{
+    const m=document.getElementById("modal");
+    document.getElementById("modalMsg").innerHTML=msg;
+    document.getElementById("modalYes").textContent=yesLabel||"OK";
+    m.classList.remove("hidden");
+    const done=v=>{ m.classList.add("hidden"); document.getElementById("modalYes").onclick=null; document.getElementById("modalNo").onclick=null; res(v); };
+    document.getElementById("modalYes").onclick=()=>done(true);
+    document.getElementById("modalNo").onclick=()=>done(false);
+  });
+}
+
+/* ---------- 共通 ---------- */
+function esc(s){ return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function trunc(s,n){ s=String(s); return s.length>n ? s.slice(0,Math.max(1,n-1))+"…" : s; }
+let tt=null; function toast(m){ const el=document.getElementById("toast"); el.textContent=m; el.classList.add("on"); clearTimeout(tt); tt=setTimeout(()=>el.classList.remove("on"),1500); }
+window.addEventListener("beforeunload",e=>{ if(S.running){ e.preventDefault(); e.returnValue=""; } });
+
+renderMeasure();
+if(S.running) requestWake();
+setInterval(()=>{ if(S.running) updateLive(); },200);
+</script>
+</body>
+</html>
